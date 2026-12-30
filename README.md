@@ -1,0 +1,95 @@
+# cl-qt6
+
+Common Lisp bindings for Qt 6, built on [MIQT](https://github.com/mappu/miqt)'s
+C ABI. Use CLOS objects and Lisp callbacks to build desktop applications with
+Qt Widgets, or load optional bindings for modules such as Network, QML, and SVG.
+
+## Install on Linux with SBCL
+
+The source release includes generated bindings. To build the native libraries
+you need Git, a C++17 compiler, `pkg-config`, and Qt **6.12 or newer** with the
+development files for Qt Widgets. No Go, Python, or Make is needed for this path.
+On Arch Linux, the native build dependencies are `git gcc pkgconf qt6-base`.
+
+With Quicklisp installed, clone the project into its `local-projects` directory
+(adjust the path if you installed Quicklisp elsewhere):
+
+```sh
+git clone https://github.com/karmakarmeghdip/cl-qt6.git ~/quicklisp/local-projects/cl-qt6
+```
+
+```lisp
+(asdf:load-system "cl-qt6/build")
+(cl-qt6.build:ensure-native)
+(ql:quickload "cl-qt6")
+```
+
+If you use ASDF without Quicklisp, register the checkout with
+`(asdf:load-asd #P"/path/to/cl-qt6/cl-qt6.asd")` and use `(asdf:load-system "cl-qt6")`
+for the last step. ASDF must be able to find `cffi`, `bordeaux-threads`, and
+`trivial-garbage`.
+
+`ensure-native` checks for missing tools and Qt development modules before
+fetching the exact [MIQT commit](native/miqt-revision). It compiles the native
+libraries into `$XDG_CACHE_HOME/cl-qt6/` (normally `~/.cache/cl-qt6/`). If the
+libraries are already cached, the command returns without invoking Git or the
+compiler. Loading the bindings only needs the cached libraries, Qt runtime
+libraries, and a Qt platform plugin.
+
+```lisp
+;; Build and load an optional module.
+(cl-qt6.build:ensure-native :modules '(:network :svg))
+(ql:quickload '("cl-qt6/network" "cl-qt6/svg"))
+
+;; Use a local MIQT checkout at the pinned commit, with no source download.
+(cl-qt6.build:ensure-native :source-directory #P"/path/to/miqt/" :jobs 2)
+```
+
+Use `:modules :all` if you need every optional binding and have its Qt
+development packages installed. Use `:force t` to rebuild cached libraries after
+changing your toolchain or Qt SDK. `CXX` selects the compiler, `PKG_CONFIG_PATH`
+selects a Qt SDK for the build, and `CL_QT6_QT_VARIANT` lets you keep separate
+caches for different SDKs. For a non-system SDK, make sure the matching Qt
+libraries are also on the runtime loader's search path. Set `CL_QT6_NATIVE_DIR`
+to an absolute path to use a directory of your own for the native libraries.
+
+## Open a window
+
+```lisp
+(qt6:make-qapplication '("hello-qt"))
+(let ((btn (qt6:qpushbutton-new3 "Hello from Lisp!")))
+  (qt6:qabstractbutton-connect-clicked btn (lambda () (format t "Clicked!~%")))
+  (qt6:qwidget-show btn)
+  (qt6:qapplication-exec))
+```
+
+The optional systems are `cbor`, `designer`, `multimedia`, `network`, `pdf`,
+`positioning`, `printsupport`, `qml`, `spatialaudio`, `sql`, `statemachine`, `svg`,
+`uiplugin`, `uitools`, `webchannel`, `webengine`, and `websockets`. Each exposes
+the Lisp package `qt6-<name>` (nickname `qt6.<name>`). The `cl-qt6/all` system
+loads all of them after they have been built.
+
+**SBCL and QML:** Create `QJSEngine`/`QQmlEngine` on a `bt:make-thread` pthread
+so Qt's V4 JavaScript engine sees standard pthread stack bounds. For Qt Quick,
+also mask SBCL's floating-point traps on that thread.
+
+## Develop and test
+
+For generation work, place this checkout at `cl-qt6/` inside a MIQT checkout.
+`make generate` uses Python to regenerate the Lisp sources, C++ shims, and
+native build manifest. Keep `native/miqt-revision` in sync with the upstream
+commit used to generate the files. `make` and `make test` use the existing
+in-tree development build.
+
+From a standalone checkout, with the Lisp dependencies visible to ASDF:
+
+```sh
+QT_QPA_PLATFORM=offscreen sbcl --script tests/bootstrap-smoke.lisp
+```
+
+This builds or finds the native libraries and exercises Widgets, a Lisp
+callback, and Qt Network without a display server.
+
+## License
+
+[MIT](COPYING). Qt is a separate dependency and has its own licensing terms.
