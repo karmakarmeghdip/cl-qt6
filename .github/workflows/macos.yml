@@ -27,12 +27,12 @@ jobs:
         run: |
           source_dir="$RUNNER_TEMP/sbcl-source"
           install_dir="$RUNNER_TEMP/sbcl"
-          git init --quiet "$source_dir"
-          git -C "$source_dir" fetch --quiet --depth=1 https://github.com/sbcl/sbcl.git "$SBCL_REVISION"
-          git -C "$source_dir" checkout --quiet --detach FETCH_HEAD
+          # SBCL derives its version from the release tags and their history.
+          git clone --quiet --no-checkout --filter=blob:none https://github.com/sbcl/sbcl.git "$source_dir"
+          git -C "$source_dir" checkout --quiet --detach "$SBCL_REVISION"
           cd "$source_dir"
           sh make.sh --prefix="$install_dir" --with-sb-thread \
-            --xc-host='sbcl --no-sysinit --no-userinit --disable-debugger'
+            --xc-host='sbcl --no-sysinit --no-userinit --dynamic-space-size 2GB --disable-debugger'
           sh install.sh
           "$install_dir/bin/sbcl" --version
           echo "$install_dir/bin" >> "$GITHUB_PATH"
