@@ -483,11 +483,16 @@ and do not raise SIGFPE on normal C/C++ float overflows or NaNs."
 (defun main-thread-p ()
   (/= 0 (qt6-ffi:mainthread-is-current)))
 
+(defun %schedule-on-main-thread (fn)
+  (%ensure-mainthread-cb)
+  (let ((handle (register-callback fn)))
+    (qt6-ffi:mainthread-exec handle)
+    handle))
+
 (defun call-on-main-thread (fn)
   "Schedule FN to run asynchronously on the Qt main thread."
-  (%ensure-mainthread-cb)
-  (let ((h (register-callback fn)))
-    (qt6-ffi:mainthread-exec h)))
+  (%schedule-on-main-thread fn)
+  nil)
 
 (defun call-on-main-thread-wait (fn)
   "Run FN on the Qt main thread and wait for its return values."

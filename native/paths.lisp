@@ -44,9 +44,9 @@
      (cache-root))))
 
 (defun library-name (module)
-  (if (string= module "base")
-      "libmiqt_qt6.so"
-      (format nil "libmiqt_qt6_~A.so" module)))
+  (format nil "libmiqt_qt6~A.~A"
+          (if (string= module "base") "" (concatenate 'string "_" module))
+          #+darwin "dylib" #-darwin "so"))
 
 (defun library-path (module)
   (let* ((name (library-name module))

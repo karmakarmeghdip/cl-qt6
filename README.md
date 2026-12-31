@@ -4,6 +4,8 @@ Common Lisp bindings for Qt 6, built on [MIQT](https://github.com/mappu/miqt)'s
 C ABI. Use CLOS objects and Lisp callbacks to build desktop applications with
 Qt Widgets, or load optional bindings for modules such as Network, QML, and SVG.
 
+For declarative desktop UIs, see the [Qt Quick and QML tutorial](docs/qt-quick.md).
+
 ## Install on Linux with SBCL
 
 The source release includes generated bindings. To build the native libraries
@@ -53,6 +55,21 @@ caches for different SDKs. For a non-system SDK, make sure the matching Qt
 libraries are also on the runtime loader's search path. Set `CL_QT6_NATIVE_DIR`
 to an absolute path to use a directory of your own for the native libraries.
 
+## Install on macOS with SBCL (experimental)
+
+For Apple Silicon, install Homebrew's SBCL and Qt QML SDK:
+
+```sh
+brew install sbcl pkgconf qtdeclarative
+export PKG_CONFIG_PATH="$(brew --prefix qtbase)/lib/pkgconfig:$(brew --prefix qtdeclarative)/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+```
+
+Use the same Quicklisp checkout and bootstrap steps as on Linux.
+For Qt Quick, build with `:modules '(:qml)` and launch the app from the
+SBCL command line so Cocoa runs on the process's main thread. See
+[the SLY walkthrough](docs/qt-quick.md#attach-sly-to-a-running-app) for
+interactive development.
+
 ## Open a window
 
 ```lisp
@@ -69,9 +86,19 @@ The optional systems are `cbor`, `designer`, `multimedia`, `network`, `pdf`,
 the Lisp package `qt6-<name>` (nickname `qt6.<name>`). The `cl-qt6/all` system
 loads all of them after they have been built.
 
-**SBCL and QML:** Create `QJSEngine`/`QQmlEngine` on a `bt:make-thread` pthread
-so Qt's V4 JavaScript engine sees standard pthread stack bounds. For Qt Quick,
-also mask SBCL's floating-point traps on that thread.
+## Build a Qt Quick app
+
+`cl-qt6/quick` loads a QML window and connects its controls to Common Lisp
+functions. It handles the Qt UI thread and event loop for you.
+
+```lisp
+(cl-qt6.build:ensure-native :modules '(:qml))
+(ql:quickload "cl-qt6/quick")
+(qt6-quick:run-app #P"/path/to/Main.qml")
+```
+
+Follow the [tutorial](docs/qt-quick.md) to build a counter with QML controls,
+Lisp state, and reactive property bindings.
 
 ## Develop and test
 

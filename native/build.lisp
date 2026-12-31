@@ -7,7 +7,7 @@
 
 (in-package #:cl-qt6.build)
 
-#+(and linux sbcl)
+#+(and sbcl (or linux darwin))
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (require :sb-posix))
 
@@ -106,7 +106,7 @@
 (defun cached-source-directory (revision)
   (merge-pathnames (format nil "sources/~A/" revision) (cache-root)))
 
-#+(and linux sbcl)
+#+(and sbcl (or linux darwin))
 (defun fetch-source-checkout (destination revision)
   (call-with-workspace
    (uiop:pathname-parent-directory-pathname destination)
@@ -214,13 +214,16 @@
         (unless (uiop:file-exists-p file) (error "Missing native source file ~A." file)))
       (format t "~&Building ~A (~D C++ files).~%" (library-name module) (length sources))
       (finish-output)
-      (let ((objects (compile-sources sources cflags compiler
-                                      (merge-pathnames (format nil "objects/~A/" module) workspace) jobs)))
-        (run-command (append (list compiler "-shared" "-Wl,-z,defs" "-o" (namestring staged-library))
+      (let* ((objects (compile-sources sources cflags compiler
+                                       (merge-pathnames (format nil "objects/~A/" module) workspace) jobs))
+             (link-flags #+darwin (list "-dynamiclib" "-install_name"
+                                        (concatenate 'string "@rpath/" (library-name module)))
+                         #-darwin '("-shared" "-Wl,-z,defs")))
+        (run-command (append (list compiler) link-flags (list "-o" (namestring staged-library))
                              (mapcar #'namestring objects) libs)))
       (uiop:rename-file-overwriting-target staged-library destination))))
 
-#+(and linux sbcl)
+#+(and sbcl (or linux darwin))
 (defun build-targets (targets source destination compiler jobs)
   (call-with-workspace
    destination
@@ -241,7 +244,7 @@
          (dolist (link links)
            (sb-posix:unlink (namestring link))))))))
 
-#+(and linux sbcl)
+#+(and sbcl (or linux darwin))
 (defun ensure-native (&key modules source-directory (jobs 4) force)
   "Return paths to the base native library and any requested MODULES.
 MODULES is a list of names (e.g. (:NETWORK)) or :ALL. Missing libraries
@@ -270,7 +273,7 @@ local checkout at the required commit, avoiding the fetch. FORCE rebuilds."
         (build-targets needed source destination compiler jobs)))
     paths))
 
-#-(and linux sbcl)
+#-(and sbcl (or linux darwin))
 (defun ensure-native (&rest options)
   (declare (ignore options))
-  (error "The cl-qt6 native builder currently supports SBCL on Linux."))
+  (error "The cl-qt6 native builder currently supports SBCL on Linux and macOS."))

@@ -1374,6 +1374,22 @@ def emit_asdf_system(
             "",
         ])
 
+    if any(sp.name == "qml" for sp in subpkgs):
+        lines.extend([
+            '(asdf:defsystem #:cl-qt6/quick',
+            '  :description "Build desktop applications with Qt Quick and Lisp callbacks"',
+            '  :depends-on (#:cl-qt6/qml)',
+            '  :components ((:file "src/quick"))',
+            '  :in-order-to ((asdf:test-op (asdf:test-op "cl-qt6/quick/tests"))))',
+            "",
+            '(asdf:defsystem #:cl-qt6/quick/tests',
+            '  :depends-on (#:cl-qt6/quick)',
+            '  :components ((:file "tests/quick"))',
+            '  :perform (asdf:test-op (operation system)',
+            '             (uiop:symbol-call :cl-qt6.quick-tests :run-tests)))',
+            "",
+        ])
+
     if subpkgs:
         all_deps = ["#:cl-qt6"] + [f"#:cl-qt6/{sp.name}" for sp in subpkgs]
         lines.extend([

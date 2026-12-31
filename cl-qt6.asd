@@ -301,6 +301,18 @@
      (:file "classes-defs")
       (:file "classes")))))
 
+(asdf:defsystem #:cl-qt6/quick
+  :description "Build desktop applications with Qt Quick and Lisp callbacks"
+  :depends-on (#:cl-qt6/qml)
+  :components ((:file "src/quick"))
+  :in-order-to ((asdf:test-op (asdf:test-op "cl-qt6/quick/tests"))))
+
+(asdf:defsystem #:cl-qt6/quick/tests
+  :depends-on (#:cl-qt6/quick)
+  :components ((:file "tests/quick"))
+  :perform (asdf:test-op (operation system)
+             (uiop:symbol-call :cl-qt6.quick-tests :run-tests)))
+
 (asdf:defsystem #:cl-qt6/all
   :description "Umbrella ASDF system loading cl-qt6 and all Qt6 subpackages"
   :depends-on (#:cl-qt6 #:cl-qt6/cbor #:cl-qt6/designer #:cl-qt6/multimedia #:cl-qt6/network #:cl-qt6/pdf #:cl-qt6/positioning #:cl-qt6/printsupport #:cl-qt6/qml #:cl-qt6/spatialaudio #:cl-qt6/sql #:cl-qt6/statemachine #:cl-qt6/svg #:cl-qt6/uiplugin #:cl-qt6/uitools #:cl-qt6/webchannel #:cl-qt6/webengine #:cl-qt6/websockets))

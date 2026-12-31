@@ -1,0 +1,49 @@
+name: macOS Qt Quick
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  quick:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      QT_QUICK_BACKEND: software
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install SBCL and Qt
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          brew install sbcl pkgconf qtdeclarative
+          echo "PKG_CONFIG_PATH=$(brew --prefix qtbase)/lib/pkgconfig:$(brew --prefix qtdeclarative)/lib/pkgconfig" >> "$GITHUB_ENV"
+
+      - name: Install Quicklisp
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/quicklisp.lisp" https://beta.quicklisp.org/quicklisp.lisp
+          sbcl --noinform --non-interactive --load "$RUNNER_TEMP/quicklisp.lisp" \
+            --eval '(quicklisp-quickstart:install)'
+
+      - name: Build and test on the process main thread
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          pkg-config --modversion Qt6Widgets Qt6Qml
+          sbcl --noinform --non-interactive --load "$HOME/quicklisp/setup.lisp" \
+            --eval '(asdf:load-asd (truename "cl-qt6.asd"))' \
+            --eval '(ql:quickload "cl-qt6/build")' \
+            --eval '(cl-qt6.build:ensure-native :modules (list :qml) :jobs 3)' \
+            --eval '(ql:quickload "cl-qt6/quick")' \
+            --eval '(asdf:test-system "cl-qt6/quick")'
+
+      - name: Exercise the Cocoa platform plugin
+        env:
+          QT_QPA_PLATFORM: cocoa
+        run: |
+          sbcl --noinform --non-interactive --load "$HOME/quicklisp/setup.lisp" \
+            --eval '(asdf:load-asd (truename "cl-qt6.asd"))' \
+            --eval '(ql:quickload "cl-qt6/quick")' \
+            --eval '(asdf:test-system "cl-qt6/quick")'
