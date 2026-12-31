@@ -18,12 +18,25 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
         run: |
-          brew install pkgconf qtdeclarative
-          # Current SBCL releases can exhaust static code space for callbacks on arm64.
-          brew install --HEAD sbcl
-          "$(brew --prefix sbcl)/bin/sbcl" --version
-          echo "$(brew --prefix sbcl)/bin" >> "$GITHUB_PATH"
+          brew install sbcl pkgconf qtdeclarative
           echo "PKG_CONFIG_PATH=$(brew --prefix qtbase)/lib/pkgconfig:$(brew --prefix qtdeclarative)/lib/pkgconfig" >> "$GITHUB_ENV"
+
+      - name: Build SBCL with the Apple Silicon callback fixes
+        env:
+          SBCL_REVISION: 8c88e52b533944256988ad17ab14641e3233de7e
+        run: |
+          source_dir="$RUNNER_TEMP/sbcl-source"
+          install_dir="$RUNNER_TEMP/sbcl"
+          git init --quiet "$source_dir"
+          git -C "$source_dir" fetch --quiet --depth=1 https://github.com/sbcl/sbcl.git "$SBCL_REVISION"
+          git -C "$source_dir" checkout --quiet --detach FETCH_HEAD
+          cd "$source_dir"
+          sh make.sh --prefix="$install_dir" --with-sb-thread \
+            --xc-host='sbcl --no-sysinit --no-userinit --disable-debugger'
+          sh install.sh
+          "$install_dir/bin/sbcl" --version
+          echo "$install_dir/bin" >> "$GITHUB_PATH"
+          echo "SBCL_HOME=$install_dir/lib/sbcl" >> "$GITHUB_ENV"
 
       - name: Install Quicklisp
         run: |
