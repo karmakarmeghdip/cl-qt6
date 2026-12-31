@@ -57,10 +57,14 @@ to an absolute path to use a directory of your own for the native libraries.
 
 ## Install on macOS with SBCL (experimental)
 
-For Apple Silicon, install Homebrew's SBCL and Qt QML SDK:
+For Apple Silicon, use an SBCL build with the recent upstream
+[callback allocation fixes](https://github.com/sbcl/sbcl/commit/f806d1ccb8246421655a44ddf99d5da31a6e3c38).
+Older builds can run out of static code space while loading the Qt bindings.
+Install the current SBCL development build and Qt QML SDK with Homebrew:
 
 ```sh
-brew install sbcl pkgconf qtdeclarative
+brew install pkgconf qtdeclarative
+brew install --HEAD sbcl
 export PKG_CONFIG_PATH="$(brew --prefix qtbase)/lib/pkgconfig:$(brew --prefix qtdeclarative)/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 ```
 

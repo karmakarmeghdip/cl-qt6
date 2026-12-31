@@ -18,7 +18,11 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
         run: |
-          brew install sbcl pkgconf qtdeclarative
+          brew install pkgconf qtdeclarative
+          # Current SBCL releases can exhaust static code space for callbacks on arm64.
+          brew install --HEAD sbcl
+          "$(brew --prefix sbcl)/bin/sbcl" --version
+          echo "$(brew --prefix sbcl)/bin" >> "$GITHUB_PATH"
           echo "PKG_CONFIG_PATH=$(brew --prefix qtbase)/lib/pkgconfig:$(brew --prefix qtdeclarative)/lib/pkgconfig" >> "$GITHUB_ENV"
 
       - name: Install Quicklisp
@@ -27,19 +31,26 @@ jobs:
           sbcl --noinform --non-interactive --load "$RUNNER_TEMP/quicklisp.lisp" \
             --eval '(quicklisp-quickstart:install)'
 
-      - name: Build and test on the process main thread
-        env:
-          QT_QPA_PLATFORM: offscreen
+      - name: Build the Qt bindings
         run: |
           pkg-config --modversion Qt6Widgets Qt6Qml
           sbcl --noinform --non-interactive --load "$HOME/quicklisp/setup.lisp" \
             --eval '(asdf:load-asd (truename "cl-qt6.asd"))' \
             --eval '(ql:quickload "cl-qt6/build")' \
-            --eval '(cl-qt6.build:ensure-native :modules (list :qml) :jobs 3)' \
+            --eval '(cl-qt6.build:ensure-native :modules (list :qml) :jobs 3)'
+
+      - name: Test offscreen on the process main thread
+        timeout-minutes: 5
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          sbcl --noinform --non-interactive --load "$HOME/quicklisp/setup.lisp" \
+            --eval '(asdf:load-asd (truename "cl-qt6.asd"))' \
             --eval '(ql:quickload "cl-qt6/quick")' \
             --eval '(asdf:test-system "cl-qt6/quick")'
 
       - name: Exercise the Cocoa platform plugin
+        timeout-minutes: 3
         env:
           QT_QPA_PLATFORM: cocoa
         run: |

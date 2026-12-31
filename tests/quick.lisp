@@ -4,6 +4,13 @@
 
 (in-package #:cl-qt6.quick-tests)
 
+(defun arm-watchdog (app)
+  ;; A native timer still runs if QML JavaScript fails to call back.
+  (let ((timer (qt6:qtimer-new2 (qt6:qcoreapplication-instance))))
+    (qt6:qtimer-set-single-shot timer t)
+    (qt6:qtimer-connect-timeout timer (lambda () (qt6-quick:quit-app app)))
+    (qt6:qtimer-start timer 10000)))
+
 (defun run-tests ()
   (let* ((fixture (asdf:system-relative-pathname "cl-qt6/quick" "tests/quick-window.qml"))
          (counter (asdf:system-relative-pathname "cl-qt6/quick" "examples/quick-counter/Main.qml"))
@@ -20,6 +27,7 @@
        :on-ready
        (lambda (app)
          #+darwin (assert (plusp (cffi:foreign-funcall "pthread_main_np" :int)))
+         (arm-watchdog app)
          (assert (zerop (qt6-quick:property app "count")))
          (assert (not (qt6-quick:property app "checked")))
          (setf (qt6-quick:property app "count") 41
@@ -43,6 +51,7 @@
        :on-ready
        (lambda (app)
          (setf counter-app app)
+         (arm-watchdog app)
          (bt:join-thread
           (bt:make-thread
            (lambda ()
